@@ -166,6 +166,7 @@ kbd { display: inline-grid; place-items: center; min-width: 17px; height: 18px; 
   .level-card h1 { font-size: 23px; }
   .level-actions { gap: 6px; }
   .level-button { padding: 0 9px; font-size: 8px; }
+  .level-overlay { position: fixed; inset: 0; overflow-y: auto; padding: 14px; }
 }
 
 @media (max-width: 400px) {
@@ -176,6 +177,11 @@ kbd { display: inline-grid; place-items: center; min-width: 17px; height: 18px; 
   .control-hint .crouch-hint, .control-hint .hint-gap { display: none; }
   .control-hint kbd { min-width: 12px; height: 14px; padding: 0 3px; font-size: 7px; }
   .game-stats { gap: 5px; right: 8px; }
+}
+
+@media (max-height: 520px) and (max-width: 640px) {
+  .level-overlay { align-items: flex-start; }
+  .level-card { margin: auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {

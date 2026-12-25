@@ -14,25 +14,25 @@
         <span class="brand-mark">G</span>
         <span><strong>G1493</strong><small>FRESCO PANTOGRAPH</small></span>
       </a>
-      <div class="phase-label"><span class="live-dot"></span> PHASE 05 <span class="divider">/</span> THE GREAT DOME</div>
+      <div class="phase-label"><span class="live-dot"></span> PHASE 06 <span class="divider">/</span> TWO-POINT COMMISSION</div>
       <button class="sound-button" id="reset-button" type="button" aria-label="Restart game">↻ <span>RESTART</span></button>
     </header>
 
     <section class="game-frame" aria-label="Fresco Pantograph game">
-      <canvas id="game" aria-label="A Renaissance dome fresco workshop. Move with WASD or arrow keys. Trace the gold dome outlines on the blueprint or wall with the pantograph while holding E or clicking and dragging. The trace must stay on target to count."></canvas>
+      <canvas id="game" aria-label="A Renaissance fresco workshop. Level 1 has one dome blueprint; Level 2 has two blueprints. Move with WASD or arrow keys and trace the gold target outlines with the pantograph."></canvas>
       <div class="hud">
         <div class="objective-card">
-          <div class="eyebrow">YOUR COMMISSION <span>01</span></div>
-          <div class="objective-title">Bring the heavens<br>to life.</div>
+          <div class="eyebrow">YOUR COMMISSION <span id="commission-number">01</span></div>
+          <div class="objective-title" id="objective-title">Bring the heavens<br>to life.</div>
           <div class="progress-label"><span>PATHS TRACED</span><strong id="progress-value">0%</strong></div>
           <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
           <div class="objective-hint" id="objective-hint">Follow the gold outlines; hold E or click and drag.</div>
         </div>
-        <div class="location-tag"><span class="location-icon">⌂</span> FLORENCE · 1493</div>
+        <div class="location-tag"><span class="location-icon">⌂</span> <span id="location-name">FLORENCE · 1493</span></div>
         <div class="game-stats" aria-label="Level statistics">
           <div class="stat-item"><span>TIME</span><strong id="timer-value">00:00</strong></div>
           <div class="stat-item"><span>SCORE</span><strong id="score-value">0000</strong></div>
-          <div class="stat-item"><span>LEVEL 02</span><strong id="level-unlock-status">LOCKED</strong></div>
+          <div class="stat-item"><span id="level-stat-label">LEVEL 02</span><strong id="level-unlock-status">LOCKED</strong></div>
         </div>
         <div class="control-hint"><span>A/D · ←/→ MOVE</span><span class="crouch-hint">S/↓ CROUCH</span><span class="hint-gap"></span><span>W/↑/SPACE JUMP</span><span class="hint-gap"></span><span>FOLLOW GOLD GUIDE</span><span class="hint-gap"></span><kbd>E</kbd> / DRAG PAINT</div>
       </div>
@@ -43,9 +43,9 @@
       <div class="level-overlay" id="level-overlay" aria-live="polite" hidden>
         <section class="level-card" id="completion-card" aria-labelledby="completion-title">
           <div class="level-seal">✦</div>
-          <div class="eyebrow">LEVEL 1 · COMMISSION COMPLETE</div>
+          <div class="eyebrow" id="completion-eyebrow">LEVEL 1 · COMMISSION COMPLETE</div>
           <h1 id="completion-title">A fresco for the ages.</h1>
-          <p class="level-message">Every guide traced. Your pantograph has brought the dome to life.</p>
+          <p class="level-message" id="completion-message">Every guide traced. Your pantograph has brought the dome to life.</p>
           <div class="result-stats">
             <div><span>TIME</span><strong id="completed-time">00:00</strong></div>
             <div><span>FINAL SCORE</span><strong id="completed-score">0000</strong></div>
@@ -61,17 +61,17 @@
           <div class="level-seal">Ⅱ</div>
           <div class="eyebrow">NEW COMMISSION AVAILABLE</div>
           <h1 id="level-two-title">Level 2 unlocked.</h1>
-          <p class="level-message">A new fresco awaits. Its workshop opens in the next chapter.</p>
+          <p class="level-message">Trace the rose window and Gothic arch in Florence's upper workshop.</p>
           <div class="level-actions">
             <button class="level-button secondary" id="return-results-button" type="button">BACK TO RESULTS</button>
-            <button class="level-button primary" id="replay-level-two-button" type="button">RESTART LEVEL 1</button>
+            <button class="level-button primary" id="begin-level-two-button" type="button">BEGIN LEVEL 2</button>
           </div>
         </section>
       </div>
     </section>
     <footer class="footer">
       <span>A workshop for a masterpiece.</span>
-      <span>TRACE THE GOLD GUIDE ON BLUEPRINT OR WALL &nbsp;·&nbsp; HOLD <b>E</b> OR CLICK+DRAG</span>
+      <span>TRACE THE GOLD GUIDES ON BLUEPRINT OR WALL &nbsp;·&nbsp; HOLD <b>E</b> OR CLICK+DRAG</span>
     </footer>
   </main>
   <script src="game.js"></script>
