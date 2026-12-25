@@ -13,7 +13,7 @@
   const H = 720;
   const keys = new Set();
   const player = { x: 340, y: 0, vx: 0, vy: 0, facing: 1, grounded: true, crouching: false };
-  const world = { progress: 0, time: 0, painted: false, strokes: [], currentStroke: null };
+  const world = { progress: 0, time: 0, painted: false, strokes: [], currentStroke: null, targetCollision: false };
   const floorY = 598;
   const blueprintBounds = { x: 75, y: 444, width: 164, height: 80 };
   const wallBounds = { x: 374, y: 308, width: 164 * 3.26, height: 80 * 3.26 };
@@ -22,6 +22,11 @@
   const blueprintDestination = { ...blueprintTracer };
   const pantographTarget = { x: wallBounds.x + wallBounds.width / 2, y: wallBounds.y + wallBounds.height / 2 };
   const pantographDestination = { ...pantographTarget };
+  const traceCells = [];
+  const tracePaths = createTracePaths();
+  const totalTraceLength = traceCells.reduce((length, cell) => length + cell.length, 0);
+  const lastTracePosition = { ...blueprintTracer };
+  let tracedLength = 0;
   let jumpPressed = false;
   let pointerDown = false;
   let pointerIsOverWorkArea = false;
@@ -41,6 +46,128 @@
     ctx.roundRect(x, y, width, height, radius);
     if (fill) { ctx.fillStyle = fill; ctx.fill(); }
     if (stroke) { ctx.strokeStyle = stroke; ctx.stroke(); }
+  }
+
+  function sampleLine(start, end, spacing) {
+    const distance = Math.hypot(end.x - start.x, end.y - start.y);
+    const steps = Math.max(1, Math.ceil(distance / spacing));
+    return Array.from({ length: steps + 1 }, (_, index) => {
+      const progress = index / steps;
+      return {
+        x: start.x + (end.x - start.x) * progress,
+        y: start.y + (end.y - start.y) * progress
+      };
+    });
+  }
+
+  function sampleArc(center, radius, startAngle, endAngle, spacing) {
+    const distance = Math.abs(endAngle - startAngle) * radius;
+    const steps = Math.max(1, Math.ceil(distance / spacing));
+    return Array.from({ length: steps + 1 }, (_, index) => {
+      const angle = startAngle + (endAngle - startAngle) * index / steps;
+      return { x: center.x + Math.cos(angle) * radius, y: center.y + Math.sin(angle) * radius };
+    });
+  }
+
+  function addTracePath(points) {
+    const cells = [];
+    for (let index = 1; index < points.length; index++) {
+      const start = points[index - 1];
+      const end = points[index];
+      const length = Math.hypot(end.x - start.x, end.y - start.y);
+      if (length < .01) continue;
+      const cell = {
+        start,
+        end,
+        midpoint: { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 },
+        length,
+        covered: false
+      };
+      cells.push(cell);
+      traceCells.push(cell);
+    }
+    return { points, cells };
+  }
+
+  function createTracePaths() {
+    const center = { x: blueprintBounds.x + blueprintBounds.width / 2, y: blueprintBounds.y + 40 };
+    const radius = 37;
+    const paths = [
+      addTracePath(sampleArc(center, radius, Math.PI, Math.PI * 2, 2.5)),
+      addTracePath(sampleLine(
+        { x: center.x - radius, y: center.y },
+        { x: center.x + radius, y: center.y },
+        2.5
+      ))
+    ];
+    for (let index = 1; index < 6; index++) {
+      const angle = Math.PI + Math.PI * index / 6;
+      const endpoint = {
+        x: center.x + Math.cos(angle) * radius,
+        y: center.y + Math.sin(angle) * radius
+      };
+      paths.push(addTracePath(sampleLine(center, endpoint, 2.5)));
+    }
+    paths.push(addTracePath(sampleArc({ x: center.x, y: center.y - 20 }, 6, 0, Math.PI * 2, 2)));
+    return paths;
+  }
+
+  function drawTraceGuides(scale, offsetX, offsetY, clip) {
+    ctx.save();
+    if (clip) {
+      ctx.beginPath();
+      ctx.rect(clip.x, clip.y, clip.width, clip.height);
+      ctx.clip();
+    }
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.setLineDash([3, 4]);
+    ctx.strokeStyle = "rgba(227, 196, 137, .8)";
+    ctx.lineWidth = scale === 1 ? 1.2 : 1.5;
+    for (const path of tracePaths) {
+      ctx.beginPath();
+      path.points.forEach((point, index) => {
+        const x = offsetX + point.x * scale;
+        const y = offsetY + point.y * scale;
+        if (index === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.strokeStyle = "rgba(250, 225, 175, .96)";
+    ctx.lineWidth = scale === 1 ? 2 : 2.5;
+    ctx.beginPath();
+    for (const cell of traceCells) {
+      if (!cell.covered) continue;
+      ctx.moveTo(offsetX + cell.start.x * scale, offsetY + cell.start.y * scale);
+      ctx.lineTo(offsetX + cell.end.x * scale, offsetY + cell.end.y * scale);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function distanceToSegment(point, start, end) {
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    const lengthSquared = dx * dx + dy * dy;
+    const projection = lengthSquared
+      ? Math.max(0, Math.min(1, ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSquared))
+      : 0;
+    return Math.hypot(point.x - (start.x + projection * dx), point.y - (start.y + projection * dy));
+  }
+
+  function traceSegment(start, end) {
+    let collision = false;
+    for (const cell of traceCells) {
+      if (distanceToSegment(cell.midpoint, start, end) > 7) continue;
+      collision = true;
+      if (!cell.covered) {
+        cell.covered = true;
+        tracedLength += cell.length;
+      }
+    }
+    return collision;
   }
 
   function drawBackground() {
@@ -132,6 +259,7 @@
     ctx.fillStyle = "rgba(235,220,180,.72)";
     ctx.font = "7px 'DM Mono', monospace";
     ctx.fillText(`TRACE HERE · ${magnification.toFixed(2)}×`, x + 20, y + 39);
+    drawTraceGuides(1, 0, 0);
     ctx.strokeStyle = "rgba(237,205,137,.75)";
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -177,6 +305,12 @@
     ctx.restore();
 
     if (world.progress > 0) drawMural(Math.min(1, world.progress / 88));
+    drawTraceGuides(
+      magnification,
+      wallBounds.x - blueprintBounds.x * magnification,
+      wallBounds.y - blueprintBounds.y * magnification,
+      wallBounds
+    );
     drawScaledStrokes();
     ctx.fillStyle = "rgba(65,55,43,.52)";
     ctx.font = "9px 'DM Mono', monospace";
@@ -326,8 +460,8 @@
     ctx.moveTo(paintX, paintY - 12); ctx.lineTo(paintX, paintY - 5);
     ctx.moveTo(paintX, paintY + 5); ctx.lineTo(paintX, paintY + 12);
     ctx.stroke();
-    if ((keys.has("e") || (pointerDown && pointerIsOverWorkArea)) && isNearWall()) {
-      ctx.fillStyle = "rgba(255,222,148,.85)";
+    if (world.targetCollision && isNearWall()) {
+      ctx.fillStyle = "rgba(157, 211, 157, .9)";
       ctx.beginPath(); ctx.arc(paintX, paintY, 5 + Math.sin(world.time * 12) * 2, 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();
@@ -481,24 +615,37 @@
 
     const isPainting = isNearWall() &&
       (keys.has("e") || (pointerDown && pointerIsOverWorkArea));
+    world.targetCollision = false;
     if (isPainting) {
-      world.progress = Math.min(100, world.progress + dt * 13);
-      recordPaintPoint();
+      world.targetCollision = traceSegment(lastTracePosition, blueprintTracer);
+      if (world.targetCollision) recordPaintPoint();
+      else world.currentStroke = null;
     } else {
       world.currentStroke = null;
     }
+    lastTracePosition.x = blueprintTracer.x;
+    lastTracePosition.y = blueprintTracer.y;
+    world.progress = tracedLength >= totalTraceLength - .001
+      ? 100
+      : Math.min(99.99, tracedLength / totalTraceLength * 100);
     if (world.progress >= 100 && !world.painted) {
       world.painted = true;
       completionToast.classList.add("visible");
-      objectiveHint.textContent = "A masterpiece in the making!";
+      objectiveHint.textContent = "Every guide traced. A masterpiece!";
     }
     const percentage = Math.floor(world.progress);
     progressValue.textContent = `${percentage}%`;
     progressFill.style.width = `${percentage}%`;
-    if (world.progress > 0 && world.progress < 100) {
-      objectiveHint.textContent = isNearWall()
-        ? "Keep tracing; the wall stylus follows at 3.26×."
-        : "Move closer to the fresco wall.";
+    if (world.progress < 100) {
+      if (!isNearWall()) {
+        objectiveHint.textContent = "Move closer to the fresco wall to trace.";
+      } else if (isPainting && world.targetCollision) {
+        objectiveHint.textContent = "On target! Keep following the gold outlines.";
+      } else if (world.progress > 0) {
+        objectiveHint.textContent = `${percentage}% traced. Return to a gold outline to continue.`;
+      } else {
+        objectiveHint.textContent = "Follow the gold outlines; hold E or click and drag.";
+      }
     }
   }
 
@@ -515,6 +662,9 @@
     world.painted = false;
     world.strokes = [];
     world.currentStroke = null;
+    world.targetCollision = false;
+    tracedLength = 0;
+    for (const cell of traceCells) cell.covered = false;
     player.x = 340;
     player.vx = 0;
     player.y = floorY;
@@ -525,6 +675,8 @@
     blueprintTracer.y = blueprintBounds.y + blueprintBounds.height / 2;
     blueprintDestination.x = blueprintTracer.x;
     blueprintDestination.y = blueprintTracer.y;
+    lastTracePosition.x = blueprintTracer.x;
+    lastTracePosition.y = blueprintTracer.y;
     pantographTarget.x = wallBounds.x + wallBounds.width / 2;
     pantographTarget.y = wallBounds.y + wallBounds.height / 2;
     pantographDestination.x = pantographTarget.x;
@@ -535,7 +687,7 @@
     keys.clear();
     progressValue.textContent = "0%";
     progressFill.style.width = "0%";
-    objectiveHint.textContent = "Move the tracer on the blueprint to enlarge its position on the wall.";
+    objectiveHint.textContent = "Follow the gold outlines; hold E or click and drag.";
     completionToast.classList.remove("visible");
   }
 

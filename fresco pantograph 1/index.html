@@ -14,31 +14,31 @@
         <span class="brand-mark">G</span>
         <span><strong>G1493</strong><small>FRESCO PANTOGRAPH</small></span>
       </a>
-      <div class="phase-label"><span class="live-dot"></span> PHASE 03 <span class="divider">/</span> THE GREAT DOME</div>
+      <div class="phase-label"><span class="live-dot"></span> PHASE 04 <span class="divider">/</span> THE GREAT DOME</div>
       <button class="sound-button" id="reset-button" type="button" aria-label="Restart game">↻ <span>RESTART</span></button>
     </header>
 
     <section class="game-frame" aria-label="Fresco Pantograph game">
-      <canvas id="game" aria-label="A Renaissance dome fresco workshop. Move with WASD or arrow keys. Move the mouse on the blueprint to trace an enlarged position on the wall. Hold E or click and drag to paint."></canvas>
+      <canvas id="game" aria-label="A Renaissance dome fresco workshop. Move with WASD or arrow keys. Trace the gold dome outlines on the blueprint or wall with the pantograph while holding E or clicking and dragging. The trace must stay on target to count."></canvas>
       <div class="hud">
         <div class="objective-card">
           <div class="eyebrow">YOUR COMMISSION <span>01</span></div>
           <div class="objective-title">Bring the heavens<br>to life.</div>
-          <div class="progress-label"><span>FRESCO PROGRESS</span><strong id="progress-value">0%</strong></div>
+          <div class="progress-label"><span>PATHS TRACED</span><strong id="progress-value">0%</strong></div>
           <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
-          <div class="objective-hint" id="objective-hint">Move the blueprint tracer to enlarge its position on the wall.</div>
+          <div class="objective-hint" id="objective-hint">Follow the gold outlines; hold E or click and drag.</div>
         </div>
         <div class="location-tag"><span class="location-icon">⌂</span> FLORENCE · 1493</div>
-        <div class="control-hint"><span>A/D · ←/→ MOVE</span><span class="crouch-hint">S/↓ CROUCH</span><span class="hint-gap"></span><span>W/↑/SPACE JUMP</span><span class="hint-gap"></span><span>TRACE BLUEPRINT</span><span class="hint-gap"></span><kbd>E</kbd> / DRAG PAINT</div>
+        <div class="control-hint"><span>A/D · ←/→ MOVE</span><span class="crouch-hint">S/↓ CROUCH</span><span class="hint-gap"></span><span>W/↑/SPACE JUMP</span><span class="hint-gap"></span><span>FOLLOW GOLD GUIDE</span><span class="hint-gap"></span><kbd>E</kbd> / DRAG PAINT</div>
       </div>
       <div class="completion-toast" id="completion-toast" aria-live="polite">
         <span class="toast-icon">✦</span>
-        <span><strong>Magnifico!</strong><small>The first fresco is taking shape.</small></span>
+        <span><strong>Magnifico!</strong><small>Every guide traced with care.</small></span>
       </div>
     </section>
     <footer class="footer">
       <span>A workshop for a masterpiece.</span>
-      <span>TRACE BLUEPRINT · 3.26× WALL ENLARGEMENT &nbsp;·&nbsp; HOLD <b>E</b> OR CLICK+DRAG TO PAINT</span>
+      <span>TRACE THE GOLD GUIDE ON BLUEPRINT OR WALL &nbsp;·&nbsp; HOLD <b>E</b> OR CLICK+DRAG</span>
     </footer>
   </main>
   <script src="game.js"></script>
