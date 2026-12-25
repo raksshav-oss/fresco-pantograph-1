@@ -508,23 +508,27 @@
       ctx.fillStyle = "rgba(235,220,180,.55)";
       ctx.fillText("TRACE BOTH · 3×", x + 49, y + h - 9);
     }
-    for (const target of activeTargets) {
+    for (let index = 0; index < activeTargets.length; index++) {
+      const target = activeTargets[index];
       drawTraceGuides(target, 1, 0, 0);
-      drawTracerMarker(target, target === activeTarget);
+      drawTracerMarker(target, target === activeTarget, index);
     }
     ctx.restore();
   }
 
-  function drawTracerMarker(target, active) {
+  function drawTracerMarker(target, active, index) {
     const { x, y } = target.tracer;
-    ctx.strokeStyle = active ? "rgba(237,205,137,.9)" : "rgba(237,205,137,.48)";
+    const hue = world.level === 2 && index === 1 ? "145, 204, 197" : "237, 205, 137";
+    ctx.strokeStyle = `rgba(${hue}, ${active ? .95 : .55})`;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.arc(x, y, active ? 6 : 4, 0, Math.PI * 2);
     ctx.moveTo(x - 9, y); ctx.lineTo(x + 9, y);
     ctx.moveTo(x, y - 9); ctx.lineTo(x, y + 9);
     ctx.stroke();
-    ctx.fillStyle = active ? "#f0d398" : "rgba(240,211,152,.55)";
+    ctx.fillStyle = active
+      ? world.level === 2 && index === 1 ? "#a5d9d2" : "#f0d398"
+      : `rgba(${hue}, .65)`;
     ctx.beginPath(); ctx.arc(x, y, 2, 0, Math.PI * 2); ctx.fill();
   }
 
@@ -783,29 +787,43 @@
   }
 
   function drawPantograph() {
-    const anchorX = player.x + player.facing * 19;
+    for (let index = 0; index < activeTargets.length; index++) {
+      const target = activeTargets[index];
+      drawPantographLinkage(target, index, target === activeTarget);
+    }
+  }
+
+  function drawPantographLinkage(target, index, active) {
+    const pairedOffset = world.level === 2 ? (index === 0 ? -7 : 7) : 0;
+    const anchorX = player.x + player.facing * (19 + pairedOffset);
     const anchorY = player.y - (player.crouching ? 30 : 39);
-    const paintX = activeTarget.wallTarget.x;
-    const paintY = activeTarget.wallTarget.y;
+    const paintX = target.wallTarget.x;
+    const paintY = target.wallTarget.y;
     const dx = paintX - anchorX;
     const dy = paintY - anchorY;
     const length = Math.max(1, Math.hypot(dx, dy));
     const perpendicularX = -dy / length;
     const perpendicularY = dx / length;
-    const jointOneX = anchorX + dx * .32 + perpendicularX * 32;
-    const jointOneY = anchorY + dy * .32 + perpendicularY * 32;
-    const jointTwoX = anchorX + dx * .69 - perpendicularX * 25;
-    const jointTwoY = anchorY + dy * .69 - perpendicularY * 25;
+    const side = index === 1 ? -1 : 1;
+    const jointOneX = anchorX + dx * .32 + perpendicularX * 32 * side;
+    const jointOneY = anchorY + dy * .32 + perpendicularY * 32 * side;
+    const jointTwoX = anchorX + dx * .69 - perpendicularX * 25 * side;
+    const jointTwoY = anchorY + dy * .69 - perpendicularY * 25 * side;
+    const beam = world.level === 2 && index === 1 ? "#355d63" : "#4d4438";
+    const accent = world.level === 2 && index === 1 ? "#83b8af" : "#d0aa70";
     ctx.save();
+    ctx.globalAlpha = active ? 1 : .68;
     ctx.setLineDash([4, 6]);
-    ctx.strokeStyle = "rgba(231, 205, 153, .38)";
+    ctx.strokeStyle = world.level === 2 && index === 1
+      ? "rgba(145, 204, 197, .42)"
+      : "rgba(231, 205, 153, .38)";
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(activeTarget.tracer.x, activeTarget.tracer.y);
+    ctx.moveTo(target.tracer.x, target.tracer.y);
     ctx.lineTo(paintX, paintY);
     ctx.stroke();
     ctx.setLineDash([]);
-    ctx.strokeStyle = "#4d4438";
+    ctx.strokeStyle = beam;
     ctx.lineWidth = 4;
     ctx.lineCap = "round";
     ctx.beginPath();
@@ -815,7 +833,7 @@
     ctx.lineTo(paintX, paintY);
     ctx.lineTo(jointOneX, jointOneY);
     ctx.stroke();
-    ctx.strokeStyle = "#d0aa70";
+    ctx.strokeStyle = accent;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(anchorX + dx * .24, anchorY + dy * .24);
@@ -834,7 +852,7 @@
     ctx.moveTo(paintX, paintY - 12); ctx.lineTo(paintX, paintY - 5);
     ctx.moveTo(paintX, paintY + 5); ctx.lineTo(paintX, paintY + 12);
     ctx.stroke();
-    if (activeTarget.targetCollision && isNearWall()) {
+    if (target.targetCollision && isNearWall()) {
       ctx.fillStyle = "rgba(157, 211, 157, .9)";
       ctx.beginPath(); ctx.arc(paintX, paintY, 5 + Math.sin(world.time * 12) * 2, 0, Math.PI * 2); ctx.fill();
     }

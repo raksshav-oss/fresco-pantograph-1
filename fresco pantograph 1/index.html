@@ -14,12 +14,12 @@
         <span class="brand-mark">G</span>
         <span><strong>G1493</strong><small>FRESCO PANTOGRAPH</small></span>
       </a>
-      <div class="phase-label"><span class="live-dot"></span> PHASE 06 <span class="divider">/</span> TWO-POINT COMMISSION</div>
+      <div class="phase-label"><span class="live-dot"></span> PHASE 07 <span class="divider">/</span> DUAL PANTOGRAPH</div>
       <button class="sound-button" id="reset-button" type="button" aria-label="Restart game">↻ <span>RESTART</span></button>
     </header>
 
     <section class="game-frame" aria-label="Fresco Pantograph game">
-      <canvas id="game" aria-label="A Renaissance fresco workshop. Level 1 has one dome blueprint; Level 2 has two blueprints. Move with WASD or arrow keys and trace the gold target outlines with the pantograph."></canvas>
+      <canvas id="game" aria-label="A Renaissance fresco workshop. Level 1 uses one pantograph. Level 2 pairs two blueprints with two independent, smoothly moving pantographs. Move with WASD or arrow keys and trace each target outline."></canvas>
       <div class="hud">
         <div class="objective-card">
           <div class="eyebrow">YOUR COMMISSION <span id="commission-number">01</span></div>
@@ -34,7 +34,7 @@
           <div class="stat-item"><span>SCORE</span><strong id="score-value">0000</strong></div>
           <div class="stat-item"><span id="level-stat-label">LEVEL 02</span><strong id="level-unlock-status">LOCKED</strong></div>
         </div>
-        <div class="control-hint"><span>A/D · ←/→ MOVE</span><span class="crouch-hint">S/↓ CROUCH</span><span class="hint-gap"></span><span>W/↑/SPACE JUMP</span><span class="hint-gap"></span><span>FOLLOW GOLD GUIDE</span><span class="hint-gap"></span><kbd>E</kbd> / DRAG PAINT</div>
+        <div class="control-hint"><span>A/D · ←/→ MOVE</span><span class="crouch-hint">S/↓ CROUCH</span><span class="hint-gap"></span><span>W/↑/SPACE JUMP</span><span class="hint-gap"></span><span>TRACE BOTH TARGETS</span><span class="hint-gap"></span><kbd>E</kbd> / DRAG PAINT</div>
       </div>
       <div class="completion-toast" id="completion-toast" aria-live="polite">
         <span class="toast-icon">✦</span>
@@ -61,7 +61,7 @@
           <div class="level-seal">Ⅱ</div>
           <div class="eyebrow">NEW COMMISSION AVAILABLE</div>
           <h1 id="level-two-title">Level 2 unlocked.</h1>
-          <p class="level-message">Trace the rose window and Gothic arch in Florence's upper workshop.</p>
+          <p class="level-message">Each blueprint drives its own smoothly scaled 3× pantograph on the wall.</p>
           <div class="level-actions">
             <button class="level-button secondary" id="return-results-button" type="button">BACK TO RESULTS</button>
             <button class="level-button primary" id="begin-level-two-button" type="button">BEGIN LEVEL 2</button>
@@ -71,7 +71,7 @@
     </section>
     <footer class="footer">
       <span>A workshop for a masterpiece.</span>
-      <span>TRACE THE GOLD GUIDES ON BLUEPRINT OR WALL &nbsp;·&nbsp; HOLD <b>E</b> OR CLICK+DRAG</span>
+      <span>DUAL PANTOGRAPHS · TRACE BLUEPRINT A &amp; B &nbsp;·&nbsp; HOLD <b>E</b> OR CLICK+DRAG</span>
     </footer>
   </main>
   <script src="game.js"></script>
