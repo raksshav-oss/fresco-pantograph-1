@@ -13,11 +13,18 @@
   const H = 720;
   const keys = new Set();
   const player = { x: 340, y: 0, vx: 0, vy: 0, facing: 1, grounded: true, crouching: false };
-  const world = { progress: 0, time: 0, painted: false };
+  const world = { progress: 0, time: 0, painted: false, strokes: [], currentStroke: null };
   const floorY = 598;
-  const pantographTarget = { x: 515, y: 390 };
+  const blueprintBounds = { x: 75, y: 444, width: 164, height: 80 };
+  const wallBounds = { x: 374, y: 308, width: 164 * 3.26, height: 80 * 3.26 };
+  const magnification = 3.26;
+  const blueprintTracer = { x: blueprintBounds.x + blueprintBounds.width / 2, y: blueprintBounds.y + blueprintBounds.height / 2 };
+  const blueprintDestination = { ...blueprintTracer };
+  const pantographTarget = { x: wallBounds.x + wallBounds.width / 2, y: wallBounds.y + wallBounds.height / 2 };
+  const pantographDestination = { ...pantographTarget };
   let jumpPressed = false;
   let pointerDown = false;
+  let pointerIsOverWorkArea = false;
   let pixelRatio = 1;
   let lastTime = 0;
 
@@ -122,6 +129,18 @@
     }
     ctx.beginPath(); ctx.moveTo(x + 55, y + 80); ctx.lineTo(x + 129, y + 80); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(x + 92, y + 41); ctx.lineTo(x + 92, y + 116); ctx.stroke();
+    ctx.fillStyle = "rgba(235,220,180,.72)";
+    ctx.font = "7px 'DM Mono', monospace";
+    ctx.fillText(`TRACE HERE · ${magnification.toFixed(2)}×`, x + 20, y + 39);
+    ctx.strokeStyle = "rgba(237,205,137,.75)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(blueprintTracer.x, blueprintTracer.y, 6, 0, Math.PI * 2);
+    ctx.moveTo(blueprintTracer.x - 9, blueprintTracer.y); ctx.lineTo(blueprintTracer.x + 9, blueprintTracer.y);
+    ctx.moveTo(blueprintTracer.x, blueprintTracer.y - 9); ctx.lineTo(blueprintTracer.x, blueprintTracer.y + 9);
+    ctx.stroke();
+    ctx.fillStyle = "#f0d398";
+    ctx.beginPath(); ctx.arc(blueprintTracer.x, blueprintTracer.y, 2, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
 
@@ -158,9 +177,37 @@
     ctx.restore();
 
     if (world.progress > 0) drawMural(Math.min(1, world.progress / 88));
+    drawScaledStrokes();
     ctx.fillStyle = "rgba(65,55,43,.52)";
     ctx.font = "9px 'DM Mono', monospace";
     ctx.fillText("INTONACO · FRESCO", 380, 566);
+  }
+
+  function drawScaledStrokes() {
+    if (!world.strokes.length) return;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(wallBounds.x, wallBounds.y, wallBounds.width, wallBounds.height);
+    ctx.clip();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = "rgba(244, 211, 146, .9)";
+    ctx.fillStyle = "rgba(244, 211, 146, .9)";
+    ctx.lineWidth = 3;
+    for (const stroke of world.strokes) {
+      if (!stroke.length) continue;
+      if (stroke.length === 1) {
+        ctx.beginPath();
+        ctx.arc(stroke[0].x, stroke[0].y, 2, 0, Math.PI * 2);
+        ctx.fill();
+        continue;
+      }
+      ctx.beginPath();
+      ctx.moveTo(stroke[0].x, stroke[0].y);
+      for (let i = 1; i < stroke.length; i++) ctx.lineTo(stroke[i].x, stroke[i].y);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   function drawMural(amount) {
@@ -242,6 +289,14 @@
     const jointTwoX = anchorX + dx * .69 - perpendicularX * 25;
     const jointTwoY = anchorY + dy * .69 - perpendicularY * 25;
     ctx.save();
+    ctx.setLineDash([4, 6]);
+    ctx.strokeStyle = "rgba(231, 205, 153, .38)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(blueprintTracer.x, blueprintTracer.y);
+    ctx.lineTo(paintX, paintY);
+    ctx.stroke();
+    ctx.setLineDash([]);
     ctx.strokeStyle = "#4d4438";
     ctx.lineWidth = 4;
     ctx.lineCap = "round";
@@ -271,7 +326,7 @@
     ctx.moveTo(paintX, paintY - 12); ctx.lineTo(paintX, paintY - 5);
     ctx.moveTo(paintX, paintY + 5); ctx.lineTo(paintX, paintY + 12);
     ctx.stroke();
-    if ((keys.has("e") || pointerDown) && isNearWall()) {
+    if ((keys.has("e") || (pointerDown && pointerIsOverWorkArea)) && isNearWall()) {
       ctx.fillStyle = "rgba(255,222,148,.85)";
       ctx.beginPath(); ctx.arc(paintX, paintY, 5 + Math.sin(world.time * 12) * 2, 0, Math.PI * 2); ctx.fill();
     }
@@ -342,9 +397,46 @@
 
   function updatePantographTarget(event) {
     const rect = canvas.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    pantographTarget.x = Math.max(376, Math.min(908, (event.clientX - rect.left) * W / rect.width));
-    pantographTarget.y = Math.max(310, Math.min(560, (event.clientY - rect.top) * H / rect.height));
+    if (!rect.width || !rect.height) return false;
+    const pointerX = (event.clientX - rect.left) * W / rect.width;
+    const pointerY = (event.clientY - rect.top) * H / rect.height;
+    const onBlueprint = pointerX >= blueprintBounds.x &&
+      pointerX <= blueprintBounds.x + blueprintBounds.width &&
+      pointerY >= blueprintBounds.y &&
+      pointerY <= blueprintBounds.y + blueprintBounds.height;
+    const onWall = pointerX >= wallBounds.x &&
+      pointerX <= wallBounds.x + wallBounds.width &&
+      pointerY >= wallBounds.y &&
+      pointerY <= wallBounds.y + wallBounds.height;
+
+    if (onBlueprint) {
+      blueprintDestination.x = pointerX;
+      blueprintDestination.y = pointerY;
+      pantographDestination.x = wallBounds.x + (pointerX - blueprintBounds.x) * magnification;
+      pantographDestination.y = wallBounds.y + (pointerY - blueprintBounds.y) * magnification;
+      return true;
+    }
+    if (onWall) {
+      pantographDestination.x = pointerX;
+      pantographDestination.y = pointerY;
+      blueprintDestination.x = blueprintBounds.x + (pointerX - wallBounds.x) / magnification;
+      blueprintDestination.y = blueprintBounds.y + (pointerY - wallBounds.y) / magnification;
+      return true;
+    }
+    return false;
+  }
+
+  function recordPaintPoint() {
+    if (!world.currentStroke) {
+      world.currentStroke = [];
+      world.strokes.push(world.currentStroke);
+    }
+    const point = { x: pantographTarget.x, y: pantographTarget.y };
+    const previous = world.currentStroke[world.currentStroke.length - 1];
+    if (!previous || Math.hypot(point.x - previous.x, point.y - previous.y) >= 1.5) {
+      world.currentStroke.push(point);
+    }
+    while (world.strokes.length > 80) world.strokes.shift();
   }
 
   function update(dt) {
@@ -361,6 +453,11 @@
     if (!direction && Math.abs(player.vx) < 1) player.vx = 0;
     if (direction) player.facing = direction;
     player.crouching = player.grounded && (keys.has("s") || keys.has("arrowdown"));
+    const follow = 1 - Math.exp(-18 * dt);
+    blueprintTracer.x += (blueprintDestination.x - blueprintTracer.x) * follow;
+    blueprintTracer.y += (blueprintDestination.y - blueprintTracer.y) * follow;
+    pantographTarget.x += (pantographDestination.x - pantographTarget.x) * follow;
+    pantographTarget.y += (pantographDestination.y - pantographTarget.y) * follow;
     player.x += player.vx * dt;
     if (player.x < 280 || player.x > 980) {
       player.x = Math.max(280, Math.min(980, player.x));
@@ -382,8 +479,13 @@
       }
     }
 
-    if ((keys.has("e") || pointerDown) && isNearWall()) {
+    const isPainting = isNearWall() &&
+      (keys.has("e") || (pointerDown && pointerIsOverWorkArea));
+    if (isPainting) {
       world.progress = Math.min(100, world.progress + dt * 13);
+      recordPaintPoint();
+    } else {
+      world.currentStroke = null;
     }
     if (world.progress >= 100 && !world.painted) {
       world.painted = true;
@@ -394,7 +496,9 @@
     progressValue.textContent = `${percentage}%`;
     progressFill.style.width = `${percentage}%`;
     if (world.progress > 0 && world.progress < 100) {
-      objectiveHint.textContent = isNearWall() ? "Keep painting to complete the dome." : "Move closer to the fresco wall.";
+      objectiveHint.textContent = isNearWall()
+        ? "Keep tracing; the wall stylus follows at 3.26×."
+        : "Move closer to the fresco wall.";
     }
   }
 
@@ -409,20 +513,29 @@
   function reset() {
     world.progress = 0;
     world.painted = false;
+    world.strokes = [];
+    world.currentStroke = null;
     player.x = 340;
     player.vx = 0;
     player.y = floorY;
     player.vy = 0;
     player.grounded = true;
     player.crouching = false;
-    pantographTarget.x = 515;
-    pantographTarget.y = 390;
+    blueprintTracer.x = blueprintBounds.x + blueprintBounds.width / 2;
+    blueprintTracer.y = blueprintBounds.y + blueprintBounds.height / 2;
+    blueprintDestination.x = blueprintTracer.x;
+    blueprintDestination.y = blueprintTracer.y;
+    pantographTarget.x = wallBounds.x + wallBounds.width / 2;
+    pantographTarget.y = wallBounds.y + wallBounds.height / 2;
+    pantographDestination.x = pantographTarget.x;
+    pantographDestination.y = pantographTarget.y;
     pointerDown = false;
+    pointerIsOverWorkArea = false;
     jumpPressed = false;
     keys.clear();
     progressValue.textContent = "0%";
     progressFill.style.width = "0%";
-    objectiveHint.textContent = "Trace the blueprint onto the wall.";
+    objectiveHint.textContent = "Move the tracer on the blueprint to enlarge its position on the wall.";
     completionToast.classList.remove("visible");
   }
 
@@ -437,17 +550,28 @@
   window.addEventListener("blur", () => {
     keys.clear();
     pointerDown = false;
+    pointerIsOverWorkArea = false;
+    world.currentStroke = null;
     jumpPressed = false;
   });
   resetButton.addEventListener("click", reset);
-  canvas.addEventListener("pointermove", updatePantographTarget);
+  canvas.addEventListener("pointermove", (event) => {
+    pointerIsOverWorkArea = updatePantographTarget(event);
+  });
   canvas.addEventListener("pointerdown", (event) => {
     canvas.focus();
-    updatePantographTarget(event);
-    pointerDown = event.button === 0;
+    pointerIsOverWorkArea = updatePantographTarget(event);
+    pointerDown = event.button === 0 && pointerIsOverWorkArea;
   });
-  window.addEventListener("pointerup", () => { pointerDown = false; });
-  canvas.addEventListener("pointerleave", () => { pointerDown = false; });
+  window.addEventListener("pointerup", () => {
+    pointerDown = false;
+    world.currentStroke = null;
+  });
+  canvas.addEventListener("pointerleave", () => {
+    pointerIsOverWorkArea = false;
+    pointerDown = false;
+    world.currentStroke = null;
+  });
   canvas.addEventListener("contextmenu", (event) => event.preventDefault());
   canvas.tabIndex = 0;
   player.y = floorY;
