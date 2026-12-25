@@ -14,12 +14,12 @@
         <span class="brand-mark">G</span>
         <span><strong>G1493</strong><small>FRESCO PANTOGRAPH</small></span>
       </a>
-      <div class="phase-label"><span class="live-dot"></span> PHASE 08 <span class="divider">/</span> TIDE MOVEMENT</div>
+      <div class="phase-label"><span class="live-dot"></span> PHASE 09 <span class="divider">/</span> SPLIT LANES</div>
       <button class="sound-button" id="reset-button" type="button" aria-label="Restart game">↻ <span>RESTART</span></button>
     </header>
 
     <section class="game-frame" aria-label="Fresco Pantograph game">
-      <canvas id="game" aria-label="A Renaissance fresco workshop with ebb and flood tides that smoothly affect pantograph response. Level 1 uses one pantograph. Level 2 pairs two blueprints with two independent pantographs. Move with WASD or arrow keys and trace each target outline."></canvas>
+      <canvas id="game" aria-label="A Renaissance fresco workshop with smooth ebb and flood tide pantograph response. Level 2 has two split-lane blueprints with moving obstacles. Move with WASD or arrow keys and trace each target outline."></canvas>
       <div class="hud">
         <div class="objective-card">
           <div class="eyebrow">YOUR COMMISSION <span id="commission-number">01</span></div>
@@ -27,6 +27,7 @@
           <div class="progress-label"><span>PATHS TRACED</span><strong id="progress-value">0%</strong></div>
           <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
           <div class="objective-hint" id="objective-hint">Follow the gold outlines; hold E or click and drag.</div>
+          <div class="challenge-hint" id="challenge-hint" hidden>SPLIT LANES · AVOID MOVING HAZARDS</div>
         </div>
         <div class="location-tag"><span class="location-icon">⌂</span> <span id="location-name">FLORENCE · 1493</span></div>
         <div class="game-stats" aria-label="Level statistics">
@@ -41,7 +42,7 @@
           </div>
           <div class="tide-track" aria-hidden="true"><span id="tide-fill"></span></div>
         </div>
-        <div class="control-hint"><span>A/D · ←/→ MOVE</span><span class="crouch-hint">S/↓ CROUCH</span><span class="hint-gap"></span><span>W/↑/SPACE JUMP</span><span class="hint-gap"></span><span>TRACE BOTH TARGETS</span><span class="hint-gap"></span><kbd>E</kbd> / DRAG PAINT</div>
+        <div class="control-hint"><span>A/D · ←/→ MOVE</span><span class="crouch-hint">S/↓ CROUCH</span><span class="hint-gap"></span><span>W/↑/SPACE JUMP</span><span class="hint-gap"></span><span>TRACE BOTH LANES</span><span class="hint-gap"></span><kbd>E</kbd> / DRAG PAINT</div>
       </div>
       <div class="completion-toast" id="completion-toast" aria-live="polite">
         <span class="toast-icon">✦</span>
@@ -68,7 +69,7 @@
           <div class="level-seal">Ⅱ</div>
           <div class="eyebrow">NEW COMMISSION AVAILABLE</div>
           <h1 id="level-two-title">Level 2 unlocked.</h1>
-          <p class="level-message">Each blueprint drives an independent 3× pantograph; flood quickens its response and ebb eases it.</p>
+          <p class="level-message">Trace both split lanes on each blueprint, avoid moving obstacles, and guide each design through its independent 3× pantograph.</p>
           <div class="level-actions">
             <button class="level-button secondary" id="return-results-button" type="button">BACK TO RESULTS</button>
             <button class="level-button primary" id="begin-level-two-button" type="button">BEGIN LEVEL 2</button>
@@ -78,7 +79,7 @@
     </section>
     <footer class="footer">
       <span>A workshop for a masterpiece.</span>
-      <span>EBB &amp; FLOOD TIDES · SMOOTH PANTOGRAPH RESPONSE &nbsp;·&nbsp; HOLD <b>E</b> OR CLICK+DRAG</span>
+      <span>SPLIT LANES · DODGE MOVING HAZARDS &nbsp;·&nbsp; HOLD <b>E</b> OR CLICK+DRAG</span>
     </footer>
   </main>
   <script src="game.js"></script>

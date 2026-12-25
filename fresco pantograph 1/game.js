@@ -24,6 +24,7 @@
   const tideState = document.getElementById("tide-state");
   const tideDescription = document.getElementById("tide-description");
   const tideFill = document.getElementById("tide-fill");
+  const challengeHint = document.getElementById("challenge-hint");
   const completionEyebrow = document.getElementById("completion-eyebrow");
   const completionTitle = document.getElementById("completion-title");
   const completionMessage = document.getElementById("completion-message");
@@ -47,6 +48,7 @@
     painted: false,
     tideLevel: 0,
     tidePhase: "flood",
+    obstacleCollision: false,
     strokes: [],
     currentStroke: null,
     targetCollision: false
@@ -189,7 +191,7 @@
 
   function createLevelTwoTargets() {
     const scale = 3;
-    return [
+    const targets = [
       createTraceTarget(
         { x: 75, y: 444, width: 78, height: 80 },
         { x: 374, y: 320, width: 234, height: 240 },
@@ -203,6 +205,23 @@
         "gothic"
       )
     ];
+    for (const [targetIndex, target] of targets.entries()) {
+      const source = target.sourceBounds;
+      const laneWidth = source.width / 2;
+      target.lanes = [
+        { x: source.x, width: laneWidth },
+        { x: source.x + laneWidth, width: laneWidth }
+      ];
+      target.obstacles = target.lanes.map((lane, laneIndex) => ({
+        lane: laneIndex,
+        x: lane.x + lane.width / 2,
+        y: source.y + source.height / 2,
+        radius: 4,
+        speed: .85 + targetIndex * .12 + laneIndex * .17,
+        phase: targetIndex * 1.8 + laneIndex * 2.4
+      }));
+    }
+    return targets;
   }
 
   function sampleQuadratic(start, control, end, spacing) {
@@ -234,6 +253,16 @@
         }, 2.5)));
       }
       paths.push(add(sampleArc(center, radius * .34, 0, Math.PI * 2, 2)));
+      for (let lane = 0; lane < 2; lane++) {
+        const laneCenterX = source.x + source.width * (lane + .5) / 2;
+        const upper = { x: laneCenterX - 4, y: source.y + source.height * .24 };
+        const middle = { x: laneCenterX + 4, y: center.y };
+        const lower = { x: laneCenterX - 4, y: source.y + source.height * .76 };
+        paths.push(add([
+          ...sampleLine(upper, middle, 2.5),
+          ...sampleLine(middle, lower, 2.5).slice(1)
+        ]));
+      }
       return paths;
     }
     if (design === "gothic") {
@@ -260,7 +289,17 @@
         add(sampleLine(innerRight, innerBottom, 2.5)),
         add(sampleLine(innerBottom, innerLeft, 2.5)),
         add(sampleLine(innerLeft, innerTop, 2.5)),
-        add(sampleLine({ x: center.x, y: spring }, { x: center.x, y: base - 7 }, 2.5))
+        add(sampleLine({ x: center.x, y: spring }, { x: center.x, y: base - 7 }, 2.5)),
+        ...[0, 1].map((lane) => {
+          const laneCenterX = source.x + source.width * (lane + .5) / 2;
+          const upper = { x: laneCenterX - 3, y: source.y + source.height * .57 };
+          const middle = { x: laneCenterX + 3, y: source.y + source.height * .72 };
+          const lower = { x: laneCenterX - 3, y: source.y + source.height * .86 };
+          return add([
+            ...sampleLine(upper, middle, 2.5),
+            ...sampleLine(middle, lower, 2.5).slice(1)
+          ]);
+        })
       ];
     }
 
@@ -325,6 +364,26 @@
       ? Math.max(0, Math.min(1, ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSquared))
       : 0;
     return Math.hypot(point.x - (start.x + projection * dx), point.y - (start.y + projection * dy));
+  }
+
+  function updateMovingObstacles() {
+    for (const target of activeTargets) {
+      if (!target.obstacles) continue;
+      const source = target.sourceBounds;
+      for (const obstacle of target.obstacles) {
+        const lane = target.lanes[obstacle.lane];
+        const motion = world.time * obstacle.speed + obstacle.phase;
+        obstacle.x = lane.x + lane.width * (.5 + Math.sin(motion) * .32);
+        obstacle.y = source.y + source.height * (.5 + Math.sin(motion * .73 + 1.1) * .24);
+      }
+    }
+  }
+
+  function segmentBlockedByObstacle(target, start, end) {
+    if (!target.obstacles) return false;
+    return target.obstacles.some((obstacle) =>
+      distanceToSegment(obstacle, start, end) <= obstacle.radius + 2.5
+    );
   }
 
   function traceSegment(target, start, end) {
@@ -517,7 +576,11 @@
     for (let index = 0; index < activeTargets.length; index++) {
       const target = activeTargets[index];
       drawTraceGuides(target, 1, 0, 0);
+      if (world.level === 2) {
+        drawSplitLaneGuides(target, 1, 0, 0, target.sourceBounds);
+      }
       drawTracerMarker(target, target === activeTarget, index);
+      drawMovingObstacles(target, false);
     }
     ctx.restore();
   }
@@ -578,11 +641,82 @@
       const offsetX = target.destinationBounds.x - target.sourceBounds.x * target.scale;
       const offsetY = target.destinationBounds.y - target.sourceBounds.y * target.scale;
       drawTraceGuides(target, target.scale, offsetX, offsetY, target.destinationBounds);
+      if (world.level === 2) {
+        drawSplitLaneGuides(target, target.scale, offsetX, offsetY, target.destinationBounds);
+      }
     }
     drawScaledStrokes();
+    for (const target of activeTargets) drawMovingObstacles(target, true);
     ctx.fillStyle = "rgba(65,55,43,.52)";
     ctx.font = "9px 'DM Mono', monospace";
     ctx.fillText("INTONACO · FRESCO", 380, 566);
+  }
+
+  function drawSplitLaneGuides(target, scale, offsetX, offsetY, clip) {
+    const source = target.sourceBounds;
+    const top = offsetY + source.y * scale;
+    const bottom = offsetY + (source.y + source.height) * scale;
+    const splitX = offsetX + (source.x + source.width / 2) * scale;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(clip.x, clip.y, clip.width, clip.height);
+    ctx.clip();
+    ctx.fillStyle = "rgba(84, 151, 151, .045)";
+    ctx.fillRect(offsetX + source.x * scale, top, source.width * scale / 2, source.height * scale);
+    ctx.fillStyle = "rgba(203, 165, 111, .045)";
+    ctx.fillRect(splitX, top, source.width * scale / 2, source.height * scale);
+    ctx.strokeStyle = "rgba(80, 126, 128, .62)";
+    ctx.lineWidth = Math.max(1, scale);
+    ctx.setLineDash([2 * scale, 3 * scale]);
+    ctx.beginPath();
+    ctx.moveTo(splitX, top);
+    ctx.lineTo(splitX, bottom);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = "rgba(56, 83, 87, .8)";
+    ctx.font = `${Math.max(5, 5 * scale)}px 'DM Mono', monospace`;
+    const laneNames = scale === 1 ? ["L1", "L2"] : ["LANE 1", "LANE 2"];
+    for (let lane = 0; lane < 2; lane++) {
+      const laneCenterX = offsetX + (source.x + source.width * (lane + .5) / 2) * scale;
+      ctx.fillText(laneNames[lane], laneCenterX - (scale === 1 ? 5 : 17 * scale), top + 8 * scale);
+    }
+    ctx.restore();
+  }
+
+  function drawMovingObstacles(target, onWall) {
+    if (!target.obstacles) return;
+    const scale = onWall ? target.scale : 1;
+    const source = target.sourceBounds;
+    const bounds = onWall ? target.destinationBounds : source;
+    const offsetX = onWall ? bounds.x - source.x * scale : 0;
+    const offsetY = onWall ? bounds.y - source.y * scale : 0;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(bounds.x, bounds.y, bounds.width, bounds.height);
+    ctx.clip();
+    for (const obstacle of target.obstacles) {
+      const x = offsetX + obstacle.x * scale;
+      const y = offsetY + obstacle.y * scale;
+      const radius = obstacle.radius * scale;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(world.time * obstacle.speed);
+      ctx.fillStyle = "rgba(151, 73, 58, .92)";
+      ctx.strokeStyle = "rgba(244, 179, 126, .95)";
+      ctx.lineWidth = Math.max(1, scale);
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-radius * .55, 0);
+      ctx.lineTo(radius * .55, 0);
+      ctx.moveTo(0, -radius * .55);
+      ctx.lineTo(0, radius * .55);
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
   }
 
   function drawScaledStrokes() {
@@ -1049,6 +1183,7 @@
     if (world.completed) return;
     world.time += dt;
     updateTide();
+    updateMovingObstacles();
     const direction = Number(keys.has("d") || keys.has("arrowright")) -
       Number(keys.has("a") || keys.has("arrowleft"));
     const maxSpeed = keys.has("shift") ? 285 : 220;
@@ -1120,12 +1255,20 @@
     const isPainting = isNearWall() &&
       (keys.has("e") || (pointerDown && pointerIsOverWorkArea));
     world.targetCollision = false;
+    world.obstacleCollision = false;
     for (const target of activeTargets) target.targetCollision = false;
     if (isPainting) {
-      world.targetCollision = traceSegment(activeTarget, activeTarget.lastPosition, activeTarget.tracer);
-      activeTarget.targetCollision = world.targetCollision;
-      if (world.targetCollision) recordPaintPoint();
-      else world.currentStroke = null;
+      world.obstacleCollision = segmentBlockedByObstacle(
+        activeTarget, activeTarget.lastPosition, activeTarget.tracer
+      );
+      if (world.obstacleCollision) {
+        world.currentStroke = null;
+      } else {
+        world.targetCollision = traceSegment(activeTarget, activeTarget.lastPosition, activeTarget.tracer);
+        activeTarget.targetCollision = world.targetCollision;
+        if (world.targetCollision) recordPaintPoint();
+        else world.currentStroke = null;
+      }
     } else {
       world.currentStroke = null;
     }
@@ -1150,6 +1293,8 @@
     if (world.progress < 100) {
       if (!isNearWall()) {
         objectiveHint.textContent = "Move closer to the fresco wall to trace.";
+      } else if (isPainting && world.obstacleCollision) {
+        objectiveHint.textContent = "A moving obstacle blocks this lane. Wait for a clear path.";
       } else if (isPainting && world.targetCollision) {
         objectiveHint.textContent = "On target! Keep following the gold outlines.";
       } else if (world.progress > 0) {
@@ -1157,7 +1302,7 @@
       } else {
         objectiveHint.textContent = world.level === 1
           ? "Follow the gold outlines; hold E or click and drag."
-          : "Trace both blueprint targets; hold E or click and drag.";
+          : "Trace both split lanes and avoid moving hazards.";
       }
     }
   }
@@ -1200,6 +1345,7 @@
     world.strokes = [];
     world.currentStroke = null;
     world.targetCollision = false;
+    world.obstacleCollision = false;
     player.x = level === 1 ? 340 : 320;
     player.vx = 0;
     player.y = level === 1 ? floorY : levelTwoPlatforms[0].y;
@@ -1217,11 +1363,12 @@
     commissionNumber.textContent = level === 1 ? "01" : "02";
     objectiveTitle.innerHTML = level === 1 ? "Bring the heavens<br>to life." : "Design the rose<br>and arch.";
     locationName.textContent = level === 1 ? "FLORENCE · 1493" : "CATHEDRAL · 1493";
+    challengeHint.hidden = level !== 2;
     levelStatLabel.textContent = "LEVEL 02";
     levelUnlockStatus.textContent = level === 2 ? "ACTIVE" : world.level2Unlocked ? "UNLOCKED" : "LOCKED";
     objectiveHint.textContent = level === 1
       ? "Follow the gold outlines; hold E or click and drag."
-      : "Trace both blueprint targets to complete Level 2.";
+      : "Trace both split lanes and avoid moving hazards.";
     completionToast.classList.remove("visible");
     hideLevelOverlay();
   }
