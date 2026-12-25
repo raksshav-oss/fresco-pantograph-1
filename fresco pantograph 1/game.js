@@ -20,6 +20,10 @@
   const objectiveTitle = document.getElementById("objective-title");
   const locationName = document.getElementById("location-name");
   const levelStatLabel = document.getElementById("level-stat-label");
+  const tideIndicator = document.getElementById("tide-indicator");
+  const tideState = document.getElementById("tide-state");
+  const tideDescription = document.getElementById("tide-description");
+  const tideFill = document.getElementById("tide-fill");
   const completionEyebrow = document.getElementById("completion-eyebrow");
   const completionTitle = document.getElementById("completion-title");
   const completionMessage = document.getElementById("completion-message");
@@ -41,6 +45,8 @@
     completed: false,
     level2Unlocked: false,
     painted: false,
+    tideLevel: 0,
+    tidePhase: "flood",
     strokes: [],
     currentStroke: null,
     targetCollision: false
@@ -909,12 +915,76 @@
   function draw() {
     ctx.clearRect(0, 0, W, H);
     drawBackground();
+    drawTide();
     drawWall();
     drawBlueprint();
     drawScaffolding();
     drawPantograph();
     drawPlayer();
     drawDust();
+  }
+
+  function drawTide() {
+    const surfaceY = 656 - world.tideLevel * 64;
+    const waveAmplitude = 4 + world.tideLevel * 3;
+    const flowDirection = world.tidePhase === "flood" ? 1 : -1;
+    const gradient = ctx.createLinearGradient(0, surfaceY, 0, H);
+    gradient.addColorStop(0, "rgba(91, 156, 160, .34)");
+    gradient.addColorStop(.24, "rgba(61, 116, 128, .31)");
+    gradient.addColorStop(1, "rgba(27, 55, 68, .42)");
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, H);
+    for (let x = 0; x <= W; x += 24) {
+      const wave = Math.sin(x * .012 + world.time * flowDirection * .7) * waveAmplitude +
+        Math.sin(x * .025 - world.time * flowDirection * .42) * 2;
+      ctx.lineTo(x, surfaceY + wave);
+    }
+    ctx.lineTo(W, H);
+    ctx.closePath();
+    ctx.fillStyle = gradient;
+    ctx.fill();
+
+    ctx.beginPath();
+    for (let x = 0; x <= W; x += 24) {
+      const wave = Math.sin(x * .012 + world.time * flowDirection * .7) * waveAmplitude +
+        Math.sin(x * .025 - world.time * flowDirection * .42) * 2;
+      if (x === 0) ctx.moveTo(x, surfaceY + wave);
+      else ctx.lineTo(x, surfaceY + wave);
+    }
+    ctx.strokeStyle = world.tidePhase === "flood"
+      ? "rgba(164, 213, 203, .45)"
+      : "rgba(143, 184, 183, .35)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(182, 218, 204, .14)";
+    ctx.lineWidth = 1;
+    for (let index = 0; index < 5; index++) {
+      const x = (index * 277 + world.time * 21 * flowDirection + W) % W;
+      const y = surfaceY + 13 + index * 10;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + 24 + index * 4, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function updateTide() {
+    const cyclePosition = (world.time % 40) / 40;
+    world.tideLevel = .5 - Math.cos(cyclePosition * Math.PI * 2) * .5;
+    const phase = cyclePosition < .5 ? "flood" : "ebb";
+    if (world.tidePhase !== phase) {
+      world.tidePhase = phase;
+      const rising = phase === "flood";
+      tideState.textContent = rising ? "FLOOD" : "EBB";
+      tideDescription.textContent = rising ? "RISING · CURRENT BUILDS" : "RECEDING · CURRENT EASES";
+      tideIndicator.dataset.phase = phase;
+      tideIndicator.setAttribute("aria-label", `Tide phase: ${rising ? "flood" : "ebb"}`);
+    }
+    tideFill.style.transform = `scaleX(${world.tideLevel})`;
   }
 
   function isNearWall() {
@@ -978,6 +1048,7 @@
   function update(dt) {
     if (world.completed) return;
     world.time += dt;
+    updateTide();
     const direction = Number(keys.has("d") || keys.has("arrowright")) -
       Number(keys.has("a") || keys.has("arrowleft"));
     const maxSpeed = keys.has("shift") ? 285 : 220;
@@ -993,7 +1064,8 @@
     if (world.started) world.elapsed += dt;
     timerValue.textContent = formatTime(world.elapsed);
     player.crouching = player.grounded && (keys.has("s") || keys.has("arrowdown"));
-    const follow = 1 - Math.exp(-18 * dt);
+    const pantographResponse = 12 + world.tideLevel * 10;
+    const follow = 1 - Math.exp(-pantographResponse * dt);
     for (const target of activeTargets) {
       target.tracer.x += (target.sourceDestination.x - target.tracer.x) * follow;
       target.tracer.y += (target.sourceDestination.y - target.tracer.y) * follow;

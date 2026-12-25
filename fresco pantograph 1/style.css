@@ -84,6 +84,22 @@ canvas { display: block; width: 100%; aspect-ratio: 16 / 9; cursor: crosshair; t
 .stat-item span { color: #9eaaa5; font: 7px "DM Mono", monospace; letter-spacing: .1em; }
 .stat-item strong { color: #e6ce9c; font: 10px "DM Mono", monospace; }
 #level-unlock-status { color: #acb6ae; font-size: 8px; }
+.tide-indicator {
+  position: absolute; top: 105px; right: 24px; width: 190px; padding: 8px 10px;
+  border: 1px solid rgba(164, 213, 203, .26); border-radius: 5px;
+  background: rgba(21, 37, 45, .78); box-shadow: 0 5px 16px rgba(11, 23, 30, .14);
+}
+.tide-topline { display: flex; align-items: center; justify-content: space-between; }
+.tide-caption { color: #9eaaa5; font: 7px "DM Mono", monospace; letter-spacing: .1em; }
+.tide-topline strong { color: #a9d8d0; font: 9px "DM Mono", monospace; letter-spacing: .08em; }
+.tide-indicator[data-phase="ebb"] .tide-topline strong { color: #b6c8c0; }
+.tide-copy small { display: block; margin-top: 5px; color: #aab9b2; font: 7px "DM Mono", monospace; letter-spacing: .04em; }
+.tide-track { height: 3px; margin-top: 7px; overflow: hidden; border-radius: 4px; background: rgba(161, 188, 180, .2); }
+.tide-track span {
+  display: block; width: 100%; height: 100%; transform: scaleX(0); transform-origin: left center;
+  background: linear-gradient(90deg, #6ea3a4, #b0d8c6);
+}
+.tide-indicator[data-phase="ebb"] .tide-track span { background: linear-gradient(90deg, #738f92, #b8c5b7); }
 .control-hint {
   position: absolute; bottom: 17px; left: 50%; transform: translateX(-50%);
   display: flex; align-items: center; gap: 7px; white-space: nowrap;
@@ -156,6 +172,9 @@ kbd { display: inline-grid; place-items: center; min-width: 17px; height: 18px; 
   .stat-item span { font-size: 6px; }
   .stat-item strong { font-size: 8px; }
   #level-unlock-status { font-size: 6px; }
+  .tide-indicator { top: 80px; right: 11px; width: 160px; padding: 6px 8px; }
+  .tide-caption, .tide-copy small { font-size: 6px; }
+  .tide-topline strong { font-size: 8px; }
   .control-hint { bottom: 8px; gap: 4px; padding: 5px 7px; font-size: 6px; }
   kbd { min-width: 14px; height: 15px; font-size: 8px; }
   .hint-gap { width: 2px; }
@@ -173,6 +192,7 @@ kbd { display: inline-grid; place-items: center; min-width: 17px; height: 18px; 
   .game-shell { min-width: 0; }
   .phase-label, .footer span:last-child { display: none; }
   .topbar { gap: 8px; }
+  .tide-indicator { top: 76px; right: 8px; width: 138px; }
   .control-hint { gap: 3px; padding: 4px 5px; font-size: 5px; }
   .control-hint .crouch-hint, .control-hint .hint-gap { display: none; }
   .control-hint kbd { min-width: 12px; height: 14px; padding: 0 3px; font-size: 7px; }
