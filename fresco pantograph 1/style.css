@@ -53,7 +53,7 @@ body {
   border: 1px solid rgba(201, 188, 159, .25); border-radius: 8px;
   background: #273f4d; box-shadow: 0 28px 80px rgba(0, 0, 0, .38);
 }
-canvas { display: block; width: 100%; aspect-ratio: 16 / 9; }
+canvas { display: block; width: 100%; aspect-ratio: 16 / 9; cursor: crosshair; touch-action: none; }
 .hud { position: absolute; inset: 0; pointer-events: none; }
 .objective-card {
   position: absolute; top: 24px; left: 24px; width: 204px; padding: 17px 17px 14px;
@@ -119,6 +119,9 @@ kbd { display: inline-grid; place-items: center; min-width: 17px; height: 18px; 
   .game-shell { min-width: 0; }
   .phase-label, .footer span:last-child { display: none; }
   .topbar { gap: 8px; }
+  .control-hint { gap: 3px; padding: 4px 5px; font-size: 5px; }
+  .control-hint .crouch-hint, .control-hint .hint-gap { display: none; }
+  .control-hint kbd { min-width: 12px; height: 14px; padding: 0 3px; font-size: 7px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

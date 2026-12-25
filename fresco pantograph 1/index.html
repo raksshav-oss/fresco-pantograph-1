@@ -14,12 +14,12 @@
         <span class="brand-mark">G</span>
         <span><strong>G1493</strong><small>FRESCO PANTOGRAPH</small></span>
       </a>
-      <div class="phase-label"><span class="live-dot"></span> PHASE 01 <span class="divider">/</span> THE GREAT DOME</div>
+      <div class="phase-label"><span class="live-dot"></span> PHASE 02 <span class="divider">/</span> THE GREAT DOME</div>
       <button class="sound-button" id="reset-button" type="button" aria-label="Restart game">↻ <span>RESTART</span></button>
     </header>
 
     <section class="game-frame" aria-label="Fresco Pantograph game">
-      <canvas id="game" aria-label="A Renaissance dome fresco workshop. Move the artist and paint the wall using the pantograph."></canvas>
+      <canvas id="game" aria-label="A Renaissance dome fresco workshop. Move with WASD or arrow keys, aim the pantograph with the mouse, and paint with E or left-click."></canvas>
       <div class="hud">
         <div class="objective-card">
           <div class="eyebrow">YOUR COMMISSION <span>01</span></div>
@@ -29,7 +29,7 @@
           <div class="objective-hint" id="objective-hint">Trace the blueprint onto the wall.</div>
         </div>
         <div class="location-tag"><span class="location-icon">⌂</span> FLORENCE · 1493</div>
-        <div class="control-hint"><kbd>A</kbd><kbd>D</kbd> MOVE <span class="hint-gap"></span><kbd>SPACE</kbd> JUMP <span class="hint-gap"></span><kbd>E</kbd> PAINT</div>
+        <div class="control-hint"><span>A/D · ←/→ MOVE</span><span class="crouch-hint">S/↓ CROUCH</span><span class="hint-gap"></span><span>W/↑/SPACE JUMP</span><span class="hint-gap"></span><span>MOUSE AIM</span><span class="hint-gap"></span><kbd>E</kbd> / CLICK PAINT</div>
       </div>
       <div class="completion-toast" id="completion-toast" aria-live="polite">
         <span class="toast-icon">✦</span>
@@ -38,7 +38,7 @@
     </section>
     <footer class="footer">
       <span>A workshop for a masterpiece.</span>
-      <span>MOVE TO THE WALL &nbsp;·&nbsp; HOLD <b>E</b> TO PAINT</span>
+      <span>A/D OR ←/→ MOVE &nbsp;·&nbsp; MOUSE AIM &nbsp;·&nbsp; HOLD <b>E</b> OR CLICK TO PAINT</span>
     </footer>
   </main>
   <script src="game.js"></script>

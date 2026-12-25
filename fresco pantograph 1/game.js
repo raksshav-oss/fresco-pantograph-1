@@ -12,9 +12,12 @@
   const W = 1280;
   const H = 720;
   const keys = new Set();
-  const player = { x: 340, y: 0, vy: 0, facing: 1, grounded: true };
+  const player = { x: 340, y: 0, vx: 0, vy: 0, facing: 1, grounded: true, crouching: false };
   const world = { progress: 0, time: 0, painted: false };
   const floorY = 598;
+  const pantographTarget = { x: 515, y: 390 };
+  let jumpPressed = false;
+  let pointerDown = false;
   let pixelRatio = 1;
   let lastTime = 0;
 
@@ -226,32 +229,51 @@
 
   function drawPantograph() {
     const anchorX = player.x + player.facing * 19;
-    const anchorY = player.y - 39;
-    const paintX = Math.max(376, Math.min(912, anchorX + 175));
-    const paintY = 390 + Math.sin(world.time * 2) * 3;
+    const anchorY = player.y - (player.crouching ? 30 : 39);
+    const paintX = pantographTarget.x;
+    const paintY = pantographTarget.y;
+    const dx = paintX - anchorX;
+    const dy = paintY - anchorY;
+    const length = Math.max(1, Math.hypot(dx, dy));
+    const perpendicularX = -dy / length;
+    const perpendicularY = dx / length;
+    const jointOneX = anchorX + dx * .32 + perpendicularX * 32;
+    const jointOneY = anchorY + dy * .32 + perpendicularY * 32;
+    const jointTwoX = anchorX + dx * .69 - perpendicularX * 25;
+    const jointTwoY = anchorY + dy * .69 - perpendicularY * 25;
     ctx.save();
     ctx.strokeStyle = "#4d4438";
     ctx.lineWidth = 4;
     ctx.lineCap = "round";
     ctx.beginPath();
     ctx.moveTo(anchorX, anchorY);
-    ctx.lineTo(anchorX + 48, anchorY - 38);
-    ctx.lineTo(anchorX + 104, anchorY + 18);
+    ctx.lineTo(jointOneX, jointOneY);
+    ctx.lineTo(jointTwoX, jointTwoY);
     ctx.lineTo(paintX, paintY);
+    ctx.lineTo(jointOneX, jointOneY);
     ctx.stroke();
     ctx.strokeStyle = "#d0aa70";
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(anchorX + 22, anchorY - 18);
-    ctx.lineTo(anchorX + 70, anchorY + 1);
-    ctx.lineTo(anchorX + 91, anchorY - 32);
+    ctx.moveTo(anchorX + dx * .24, anchorY + dy * .24);
+    ctx.lineTo(anchorX + dx * .61, anchorY + dy * .61);
+    ctx.lineTo(jointTwoX, jointTwoY);
     ctx.stroke();
-    [[anchorX, anchorY], [anchorX + 48, anchorY - 38], [anchorX + 104, anchorY + 18], [paintX, paintY]].forEach(([x, y]) => {
+    [[anchorX, anchorY], [jointOneX, jointOneY], [jointTwoX, jointTwoY], [paintX, paintY]].forEach(([x, y]) => {
       ctx.fillStyle = "#e1c08a"; ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
     });
-    if (keys.has("e") && isNearWall()) {
+    ctx.strokeStyle = "rgba(255,235,191,.74)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(paintX, paintY, 8, 0, Math.PI * 2);
+    ctx.moveTo(paintX - 12, paintY); ctx.lineTo(paintX - 5, paintY);
+    ctx.moveTo(paintX + 5, paintY); ctx.lineTo(paintX + 12, paintY);
+    ctx.moveTo(paintX, paintY - 12); ctx.lineTo(paintX, paintY - 5);
+    ctx.moveTo(paintX, paintY + 5); ctx.lineTo(paintX, paintY + 12);
+    ctx.stroke();
+    if ((keys.has("e") || pointerDown) && isNearWall()) {
       ctx.fillStyle = "rgba(255,222,148,.85)";
-      ctx.beginPath(); ctx.arc(paintX, paintY, 8 + Math.sin(world.time * 12) * 2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(paintX, paintY, 5 + Math.sin(world.time * 12) * 2, 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();
   }
@@ -260,7 +282,7 @@
     const x = player.x, feet = player.y;
     ctx.save();
     ctx.translate(x, feet);
-    ctx.scale(player.facing, 1);
+    ctx.scale(player.facing, player.crouching ? .72 : 1);
     ctx.fillStyle = "rgba(32,34,32,.24)";
     ctx.beginPath(); ctx.ellipse(0, 2, 17, 4, 0, 0, Math.PI * 2); ctx.fill();
 
@@ -318,21 +340,38 @@
     return player.x > 375 && player.x < 915 && player.grounded;
   }
 
+  function updatePantographTarget(event) {
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    pantographTarget.x = Math.max(376, Math.min(908, (event.clientX - rect.left) * W / rect.width));
+    pantographTarget.y = Math.max(310, Math.min(560, (event.clientY - rect.top) * H / rect.height));
+  }
+
   function update(dt) {
     world.time += dt;
-    const speed = keys.has("shift") ? 265 : 190;
-    let direction = 0;
-    if (keys.has("a") || keys.has("arrowleft")) direction -= 1;
-    if (keys.has("d") || keys.has("arrowright")) direction += 1;
-    if (direction) {
-      player.x += direction * speed * dt;
-      player.facing = direction;
+    const direction = Number(keys.has("d") || keys.has("arrowright")) -
+      Number(keys.has("a") || keys.has("arrowleft"));
+    const maxSpeed = keys.has("shift") ? 285 : 220;
+    const acceleration = player.grounded ? 1500 : 850;
+    const friction = player.grounded ? 1800 : 280;
+    const targetSpeed = direction * maxSpeed;
+    const response = direction ? acceleration : friction;
+    const speedDifference = targetSpeed - player.vx;
+    player.vx += Math.sign(speedDifference) * Math.min(Math.abs(speedDifference), response * dt);
+    if (!direction && Math.abs(player.vx) < 1) player.vx = 0;
+    if (direction) player.facing = direction;
+    player.crouching = player.grounded && (keys.has("s") || keys.has("arrowdown"));
+    player.x += player.vx * dt;
+    if (player.x < 280 || player.x > 980) {
+      player.x = Math.max(280, Math.min(980, player.x));
+      player.vx = 0;
     }
-    player.x = Math.max(280, Math.min(980, player.x));
-    if ((keys.has(" ") || keys.has("arrowup") || keys.has("w")) && player.grounded) {
+
+    if (jumpPressed && player.grounded) {
       player.vy = -390;
       player.grounded = false;
     }
+    jumpPressed = false;
     if (!player.grounded) {
       player.vy += 940 * dt;
       player.y += player.vy * dt;
@@ -343,7 +382,7 @@
       }
     }
 
-    if (keys.has("e") && isNearWall()) {
+    if ((keys.has("e") || pointerDown) && isNearWall()) {
       world.progress = Math.min(100, world.progress + dt * 13);
     }
     if (world.progress >= 100 && !world.painted) {
@@ -371,9 +410,16 @@
     world.progress = 0;
     world.painted = false;
     player.x = 340;
+    player.vx = 0;
     player.y = floorY;
     player.vy = 0;
     player.grounded = true;
+    player.crouching = false;
+    pantographTarget.x = 515;
+    pantographTarget.y = 390;
+    pointerDown = false;
+    jumpPressed = false;
+    keys.clear();
     progressValue.textContent = "0%";
     progressFill.style.width = "0%";
     objectiveHint.textContent = "Trace the blueprint onto the wall.";
@@ -383,13 +429,26 @@
   window.addEventListener("resize", resize);
   window.addEventListener("keydown", (event) => {
     const key = event.key.toLowerCase();
-    if (["arrowleft", "arrowright", "arrowup", " "].includes(key)) event.preventDefault();
+    if (["arrowleft", "arrowright", "arrowup", "arrowdown", " "].includes(key)) event.preventDefault();
+    if (!event.repeat && ["arrowup", "w", " "].includes(key)) jumpPressed = true;
     keys.add(key);
   });
   window.addEventListener("keyup", (event) => keys.delete(event.key.toLowerCase()));
-  window.addEventListener("blur", () => keys.clear());
+  window.addEventListener("blur", () => {
+    keys.clear();
+    pointerDown = false;
+    jumpPressed = false;
+  });
   resetButton.addEventListener("click", reset);
-  canvas.addEventListener("pointerdown", () => canvas.focus());
+  canvas.addEventListener("pointermove", updatePantographTarget);
+  canvas.addEventListener("pointerdown", (event) => {
+    canvas.focus();
+    updatePantographTarget(event);
+    pointerDown = event.button === 0;
+  });
+  window.addEventListener("pointerup", () => { pointerDown = false; });
+  canvas.addEventListener("pointerleave", () => { pointerDown = false; });
+  canvas.addEventListener("contextmenu", (event) => event.preventDefault());
   canvas.tabIndex = 0;
   player.y = floorY;
   resize();
