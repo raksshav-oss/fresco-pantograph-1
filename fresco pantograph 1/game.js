@@ -8,12 +8,33 @@
   const objectiveHint = document.getElementById("objective-hint");
   const completionToast = document.getElementById("completion-toast");
   const resetButton = document.getElementById("reset-button");
+  const timerValue = document.getElementById("timer-value");
+  const scoreValue = document.getElementById("score-value");
+  const levelUnlockStatus = document.getElementById("level-unlock-status");
+  const levelOverlay = document.getElementById("level-overlay");
+  const completionCard = document.getElementById("completion-card");
+  const levelTwoCard = document.getElementById("level-two-card");
+  const completedTime = document.getElementById("completed-time");
+  const completedScore = document.getElementById("completed-score");
 
   const W = 1280;
   const H = 720;
   const keys = new Set();
   const player = { x: 340, y: 0, vx: 0, vy: 0, facing: 1, grounded: true, crouching: false };
-  const world = { progress: 0, time: 0, painted: false, strokes: [], currentStroke: null, targetCollision: false };
+  const world = {
+    progress: 0,
+    time: 0,
+    elapsed: 0,
+    score: 0,
+    finalScore: 0,
+    started: false,
+    completed: false,
+    level2Unlocked: false,
+    painted: false,
+    strokes: [],
+    currentStroke: null,
+    targetCollision: false
+  };
   const floorY = 598;
   const blueprintBounds = { x: 75, y: 444, width: 164, height: 80 };
   const wallBounds = { x: 374, y: 308, width: 164 * 3.26, height: 80 * 3.26 };
@@ -46,6 +67,34 @@
     ctx.roundRect(x, y, width, height, radius);
     if (fill) { ctx.fillStyle = fill; ctx.fill(); }
     if (stroke) { ctx.strokeStyle = stroke; ctx.stroke(); }
+  }
+
+  function formatTime(seconds) {
+    const minutes = Math.floor(seconds / 60);
+    const remainingSeconds = Math.floor(seconds % 60);
+    return `${String(minutes).padStart(2, "0")}:${String(remainingSeconds).padStart(2, "0")}`;
+  }
+
+  function hideLevelOverlay() {
+    levelOverlay.classList.remove("visible");
+    levelOverlay.hidden = true;
+    completionCard.hidden = false;
+    levelTwoCard.hidden = true;
+  }
+
+  function finishLevel() {
+    world.completed = true;
+    world.painted = true;
+    world.level2Unlocked = true;
+    const timeBonus = Math.max(0, 300 - Math.floor(world.elapsed)) * 5;
+    world.finalScore = world.score + timeBonus;
+    levelUnlockStatus.textContent = "UNLOCKED";
+    completedTime.textContent = formatTime(world.elapsed);
+    completedScore.textContent = String(world.finalScore).padStart(4, "0");
+    scoreValue.textContent = String(world.finalScore).padStart(4, "0");
+    completionToast.classList.add("visible");
+    levelOverlay.hidden = false;
+    levelOverlay.classList.add("visible");
   }
 
   function sampleLine(start, end, spacing) {
@@ -544,6 +593,7 @@
       pointerY <= wallBounds.y + wallBounds.height;
 
     if (onBlueprint) {
+      world.started = true;
       blueprintDestination.x = pointerX;
       blueprintDestination.y = pointerY;
       pantographDestination.x = wallBounds.x + (pointerX - blueprintBounds.x) * magnification;
@@ -551,6 +601,7 @@
       return true;
     }
     if (onWall) {
+      world.started = true;
       pantographDestination.x = pointerX;
       pantographDestination.y = pointerY;
       blueprintDestination.x = blueprintBounds.x + (pointerX - wallBounds.x) / magnification;
@@ -574,6 +625,7 @@
   }
 
   function update(dt) {
+    if (world.completed) return;
     world.time += dt;
     const direction = Number(keys.has("d") || keys.has("arrowright")) -
       Number(keys.has("a") || keys.has("arrowleft"));
@@ -586,6 +638,9 @@
     player.vx += Math.sign(speedDifference) * Math.min(Math.abs(speedDifference), response * dt);
     if (!direction && Math.abs(player.vx) < 1) player.vx = 0;
     if (direction) player.facing = direction;
+    if (direction || jumpPressed || keys.has("e") || pointerDown) world.started = true;
+    if (world.started) world.elapsed += dt;
+    timerValue.textContent = formatTime(world.elapsed);
     player.crouching = player.grounded && (keys.has("s") || keys.has("arrowdown"));
     const follow = 1 - Math.exp(-18 * dt);
     blueprintTracer.x += (blueprintDestination.x - blueprintTracer.x) * follow;
@@ -628,14 +683,15 @@
     world.progress = tracedLength >= totalTraceLength - .001
       ? 100
       : Math.min(99.99, tracedLength / totalTraceLength * 100);
+    world.score = Math.round(world.progress * 10);
     if (world.progress >= 100 && !world.painted) {
-      world.painted = true;
-      completionToast.classList.add("visible");
+      finishLevel();
       objectiveHint.textContent = "Every guide traced. A masterpiece!";
     }
     const percentage = Math.floor(world.progress);
     progressValue.textContent = `${percentage}%`;
     progressFill.style.width = `${percentage}%`;
+    if (!world.completed) scoreValue.textContent = String(world.score).padStart(4, "0");
     if (world.progress < 100) {
       if (!isNearWall()) {
         objectiveHint.textContent = "Move closer to the fresco wall to trace.";
@@ -659,6 +715,11 @@
 
   function reset() {
     world.progress = 0;
+    world.elapsed = 0;
+    world.score = 0;
+    world.finalScore = 0;
+    world.started = false;
+    world.completed = false;
     world.painted = false;
     world.strokes = [];
     world.currentStroke = null;
@@ -687,8 +748,12 @@
     keys.clear();
     progressValue.textContent = "0%";
     progressFill.style.width = "0%";
+    timerValue.textContent = "00:00";
+    scoreValue.textContent = "0000";
+    levelUnlockStatus.textContent = world.level2Unlocked ? "UNLOCKED" : "LOCKED";
     objectiveHint.textContent = "Follow the gold outlines; hold E or click and drag.";
     completionToast.classList.remove("visible");
+    hideLevelOverlay();
   }
 
   window.addEventListener("resize", resize);
@@ -707,6 +772,17 @@
     jumpPressed = false;
   });
   resetButton.addEventListener("click", reset);
+  document.getElementById("replay-level-button").addEventListener("click", reset);
+  document.getElementById("replay-level-two-button").addEventListener("click", reset);
+  document.getElementById("next-level-button").addEventListener("click", () => {
+    if (!world.level2Unlocked) return;
+    completionCard.hidden = true;
+    levelTwoCard.hidden = false;
+  });
+  document.getElementById("return-results-button").addEventListener("click", () => {
+    levelTwoCard.hidden = true;
+    completionCard.hidden = false;
+  });
   canvas.addEventListener("pointermove", (event) => {
     pointerIsOverWorkArea = updatePantographTarget(event);
   });
